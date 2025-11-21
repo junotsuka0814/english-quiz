@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>英単語クイズ</title>
+  <style>
+    /* ==== 全体レイアウト ==== */
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: #e6f6ff; /* 水色背景 */
+    }
+    .app {
+      max-width: 420px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 疑似ステータスバー（雰囲気だけ） */
+    .status-bar {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #333;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    /* ==== クイズ画面 ==== */
+    #quiz-screen {
+      flex: 1;
+      padding: 16px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .close-btn {
+      cursor: pointer;
+      font-size: 20px;
+    }
+
+    .progress-bar-bg {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: #e0e4ea;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #14a2ff;
+      transition: width 0.3s ease;
+    }
+
+    .question-word {
+      text-align: center;
+      font-size: 32px;
+      font-weight: 700;
+      margin: 96px 16px 40px;
+    }
+
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 24px;
+    }
+
+    .choice-btn {
+      position: relative;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid #dde1e7;
+      background: #fff;
+      text-align: left;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .choice-index {
+      color: #b0b4bb;
+      font-size: 15px;
+      width: 20px;
+    }
+
+    .choice-text {
+      flex: 1;
+      color: #333;
+    }
+
+    .choice-btn.correct {
+      border-color: #34c759;
+      background: #e9fbea;
+    }
+
+    .choice-btn.wrong {
+      border-color: #ff3b30;
+      background: #ffecec;
+    }
+
+    /* ==== 結果画面 ==== */
+    #result-screen {
+      flex: 1;
+      padding: 16px;
+    }
+
+    .result-card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+      text-align: center;
+      margin-top: 32px;
+      margin-bottom: 24px;
+    }
+
+    .result-title {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    .result-score {
+      font-size: 40px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .result-sub {
+      font-size: 18px;
+      color: #555;
+      margin-bottom: 16px;
+    }
+
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 16px;
+      font-size: 14px;
+      color: #555;
+    }
+
+    .result-number {
+      font-size: 20px;
+      font-weight: 700;
+      color: #333;
+      margin-top: 4px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 999px;
+      border: none;
+      background: #14a2ff;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 16px;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid #14a2ff;
+      background: #fff;
+      color: #14a2ff;
+      font-size: 14px;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+
+    /* 間違えた問題のリスト */
+    .wrong-list {
+      background: #fff;
+      border-radius: 16px;
+      padding: 12px 12px 4px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .wrong-item {
+      padding: 8px 4px 12px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .wrong-item:last-child {
+      border-bottom: none;
+    }
+
+    .wrong-en {
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 2px;
+    }
+
+    .wrong-ja {
+      font-size: 13px;
+      color: #666;
+    }
+
+    .wrong-mark {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ffebee;
+      color: #ff3b30;
+      font-size: 13px;
+      text-align: center;
+      line-height: 18px;
+      margin-right: 4px;
+    }
+
+    .wrong-header {
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 疑似ステータスバー -->
+    <div class="status-bar">
+      <span>9:41</span>
+    </div>
+
+    <!-- ================= クイズ画面 ================= -->
+    <div id="quiz-screen">
+      <div class="top-row">
+        <div class="close-btn">✕</div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="question-word" id="question-word">word</div>
+
+      <div class="choices" id="choices-container">
+        <!-- 選択肢ボタンはJSで生成 -->
+      </div>
+    </div>
+
+    <!-- ================= 結果画面 ================= -->
+    <div id="result-screen" class="hidden">
+      <div class="top-row">
+        <div class="close-btn">✕</div>
+      </div>
+
+      <div class="result-card">
+        <div class="result-title">正答数</div>
+        <div class="result-score" id="result-score">0</div>
+        <div class="result-sub">/ 10</div>
+
+        <div class="result-row">
+          <div>
+            <div>解答時間</div>
+            <div class="result-number"><span id="result-time">0</span> 秒</div>
+          </div>
+          <div>
+            <div>本日の累計</div>
+            <div class="result-number"><span id="result-total">0</span> 問</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="next-quiz-btn">次へ</button>
+      <button class="secondary-btn" id="review-btn">間違えた問題を復習する</button>
+
+      <div class="wrong-list" id="wrong-list-container">
+        <div class="wrong-header">今回間違えた単語</div>
+        <!-- 間違えた問題の一覧をJSで表示 -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================== 単語データ（日常会話レベルの例） ==================
+    const WORDS = [
+      { en: "arrange", ja: "配置する" },
+      { en: "brush my teeth", ja: "歯を磨く" },
+      { en: "wake up at 7:00", ja: "7時に目が覚める" },
+      { en: "take a warm bath", ja: "温かいお風呂に入る" },
+      { en: "stay awake until midnight", ja: "夜12時まで起きている" },
+      { en: "weigh myself", ja: "体重を量る" },
+      { en: "have breakfast", ja: "朝ごはんを食べる" },
+      { en: "go to bed", ja: "寝る" },
+      { en: "check email", ja: "メールを確認する" },
+      { en: "do the dishes", ja: "皿洗いをする" },
+      { en: "take a walk", ja: "散歩をする" },
+      { en: "call a friend", ja: "友達に電話する" },
+      { en: "clean my room", ja: "部屋を掃除する" },
+      { en: "study English", ja: "英語を勉強する" },
+      { en: "go shopping", ja: "買い物に行く" },
+      { en: "listen to music", ja: "音楽を聴く" }
+    ];
+
+    // ================== 状態管理用の変数 ==================
+    const QUESTION_COUNT = 10; // 10問
+    let questions = [];        // 今回出す問題（OBJECTの配列）
+    let currentIndex = 0;      // 何問目か
+    let correctCount = 0;      // 正答数
+    let startTime = 0;         // 開始時刻（ms）
+    let wrongQuestions = [];   // 間違えた問題
+    let isReviewMode = false;  // 復習モードかどうか
+
+    // localStorageで「本日の累計」を保存
+    const TOTAL_KEY = "english_quiz_total_today";
+
+    // ================== ユーティリティ関数 ==================
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function getTodayTotal() {
+      const val = localStorage.getItem(TOTAL_KEY);
+      return val ? Number(val) : 0;
+    }
+
+    function addTodayTotal(n) {
+      const current = getTodayTotal();
+      localStorage.setItem(TOTAL_KEY, String(current + n));
+    }
+
+    // ================== クイズ開始 ==================
+    function startQuiz(sourceWords = WORDS) {
+      isReviewMode = (sourceWords !== WORDS);
+      currentIndex = 0;
+      correctCount = 0;
+      wrongQuestions = [];
+
+      // 出題する問題をランダムに選ぶ（復習モードなら sourceWords そのまま）
+      if (sourceWords.length <= QUESTION_COUNT) {
+        questions = shuffle([...sourceWords]);
+      } else {
+        questions = shuffle([...sourceWords]).slice(0, QUESTION_COUNT);
+      }
+
+      startTime = Date.now();
+
+      // 画面表示の切り替え
+      document.getElementById("quiz-screen").classList.remove("hidden");
+      document.getElementById("result-screen").classList.add("hidden");
+
+      renderQuestion();
+      updateProgressBar();
+    }
+
+    // ================== 1問分の描画 ==================
+    function renderQuestion() {
+      const q = questions[currentIndex];
+      const wordEl = document.getElementById("question-word");
+      const choicesContainer = document.getElementById("choices-container");
+
+      wordEl.textContent = q.en;
+      choicesContainer.innerHTML = "";
+
+      // 正解＋他の単語から4つ選んで選択肢を作る
+      const allJa = WORDS.map(w => w.ja);
+      const correctJa = q.ja;
+      const others = shuffle(allJa.filter(ja => ja !== correctJa)).slice(0, 4);
+      const options = shuffle([correctJa, ...others]);
+
+      options.forEach((text, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn";
+        btn.dataset.answer = text;
+
+        const spanIndex = document.createElement("span");
+        spanIndex.className = "choice-index";
+        spanIndex.textContent = idx + 1;
+
+        const spanText = document.createElement("span");
+        spanText.className = "choice-text";
+        spanText.textContent = text;
+
+        btn.appendChild(spanIndex);
+        btn.appendChild(spanText);
+
+        btn.addEventListener("click", () => handleAnswer(btn, q));
+
+        choicesContainer.appendChild(btn);
+      });
+    }
+
+    // ================== 回答処理 ==================
+    let answered = false;
+
+    function handleAnswer(clickedBtn, question) {
+      if (answered) return; // 連打対策
+      answered = true;
+
+      const selected = clickedBtn.dataset.answer;
+      const correct = question.ja;
+
+      const buttons = document.querySelectorAll(".choice-btn");
+      buttons.forEach(btn => {
+        const val = btn.dataset.answer;
+        if (val === correct) {
+          btn.classList.add("correct");
+        }
+        if (val === selected && val !== correct) {
+          btn.classList.add("wrong");
+        }
+      });
+
+      if (selected === correct) {
+        correctCount++;
+      } else {
+        wrongQuestions.push(question);
+      }
+
+      // 0.8秒ほど見せてから次の問題へ
+      setTimeout(() => {
+        currentIndex++;
+        if (currentIndex >= questions.length) {
+          showResult();
+        } else {
+          answered = false;
+          renderQuestion();
+          updateProgressBar();
+        }
+      }, 800);
+    }
+
+    // ================== 進捗バー ==================
+    function updateProgressBar() {
+      const fill = document.getElementById("progress-fill");
+      const ratio = (currentIndex) / questions.length;
+      fill.style.width = `${ratio * 100}%`;
+    }
+
+    // ================== 結果画面 ==================
+    function showResult() {
+      // 時間計測（秒）
+      const elapsedSec = Math.round((Date.now() - startTime) / 1000);
+
+      // 「本日の累計」に今回の出題数を加算（復習モードは加算しない例）
+      if (!isReviewMode) {
+        addTodayTotal(questions.length);
+      }
+
+      const totalToday = getTodayTotal();
+
+      document.getElementById("quiz-screen").classList.add("hidden");
+      document.getElementById("result-screen").classList.remove("hidden");
+
+      document.getElementById("result-score").textContent = correctCount;
+      document.getElementById("result-time").textContent = elapsedSec;
+      document.getElementById("result-total").textContent = totalToday;
+
+      // 間違えた問題一覧
+      const listContainer = document.getElementById("wrong-list-container");
+      listContainer.innerHTML = "";
+
+      const header = document.createElement("div");
+      header.className = "wrong-header";
+      header.textContent = wrongQuestions.length
+        ? "今回間違えた単語"
+        : "今回の間違いはありません 👏";
+      listContainer.appendChild(header);
+
+      wrongQuestions.forEach(q => {
+        const item = document.createElement("div");
+        item.className = "wrong-item";
+
+        const en = document.createElement("div");
+        en.className = "wrong-en";
+        en.innerHTML = `<span class="wrong-mark">✗</span>${q.en}`;
+
+        const ja = document.createElement("div");
+        ja.className = "wrong-ja";
+        ja.textContent = q.ja;
+
+        item.appendChild(en);
+        item.appendChild(ja);
+        listContainer.appendChild(item);
+      });
+
+      // 復習ボタン表示/非表示
+      const reviewBtn = document.getElementById("review-btn");
+      if (wrongQuestions.length === 0) {
+        reviewBtn.disabled = true;
+        reviewBtn.textContent = "復習する問題はありません";
+      } else {
+        reviewBtn.disabled = false;
+        reviewBtn.textContent = "間違えた問題を復習する";
+      }
+    }
+
+    // ================== ボタンのイベント ==================
+    document.getElementById("next-quiz-btn").addEventListener("click", () => {
+      // 新しい10問で再スタート
+      startQuiz(WORDS);
+    });
+
+    document.getElementById("review-btn").addEventListener("click", () => {
+      if (wrongQuestions.length > 0) {
+        // 間違えた問題だけで復習モード開始
+        startQuiz(wrongQuestions);
+      }
+    });
+
+    // ページ読み込み時にクイズ開始
+    window.addEventListener("load", () => {
+      startQuiz(WORDS);
+    });
+  </script>
+</body>
+</html>
